@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Forecast Application</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; color: #222; }
+        nav { margin-bottom: 22px; font-size: 0.95rem; }
+        button { padding: 10px 15px; margin: 5px 5px 10px 0; cursor: pointer; }
+        .container, .forecast-container { display: flex; gap: 15px; flex-wrap: wrap; }
+        .weather-info { flex: 1; min-width: 250px; }
+        .forecast-card { flex: 1 1 150px; min-width: 150px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; text-align: center; }
+        .forecast-card img, #weatherResult img { width: 80px; }
+        #locationResult { color: #555; }
+    </style>
+</head>
+<body>
+    <nav><a href="index.html">Home</a> | <a href="list.html">All activities</a></nav>
+    <h1>Weather Forecast Application</h1>
+    <h2>Select Location</h2>
+    <button type="button" onclick="getGPSLocation()">Use My GPS</button>
+    <button type="button" onclick="getWeather()">Manual Location</button>
+    <p id="locationResult" role="status">Select a location to view weather information.</p>
+    <hr>
+    <div class="container">
+        <div class="weather-info" id="weatherResult"><h2>Current Weather</h2></div>
+    </div>
+    <hr>
+    <div id="forecastResult" aria-live="polite"></div>
+
+<script>
+// This key was included in the supplied activity. Browser-side API keys are visible to users.
+const apiKey = "9044507516f6df394c3fb4e11b3cd4ce";
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[character]);
+}
+
+async function getWeather() {
+    const city = prompt("Enter a city name");
+    if (!city || !city.trim()) {
+        if (city !== null) alert("No city entered");
+        return;
+    }
+    const locationUrl = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city.trim())}&appid=${apiKey}&units=metric`;
+    const locationResult = document.getElementById("locationResult");
+    locationResult.textContent = "Finding city...";
+    try {
+        const response = await fetch(locationUrl);
+        if (!response.ok) {
+            if (response.status === 404) throw new Error("City not found.");
+            if (response.status === 401) throw new Error("The weather API key was rejected.");
+            throw new Error("Unable to find the city (HTTP " + response.status + ").");
+        }
+        const data = await response.json();
+        await getWeatherByCoordinates(data.coord.lat, data.coord.lon);
+    } catch (error) {
+        locationResult.textContent = "Error: " + error.message;
+    }
+}
+
+function getGPSLocation() {
+    if (!navigator.geolocation) {
+        alert("Geolocation is not supported by your browser.");
+        return;
+    }
+    document.getElementById("locationResult").textContent = "Getting your location...";
+    navigator.geolocation.getCurrentPosition(
+        position => getWeatherByCoordinates(position.coords.latitude, position.coords.longitude),
+        error => {
+            const locationResult = document.getElementById("locationResult");
+            if (error.code === 1) locationResult.textContent = "GPS Error: Location permission denied. Please allow location access.";
+            else if (error.code === 2) locationResult.textContent = "GPS Error: Your location is unavailable.";
+            else if (error.code === 3) locationResult.textContent = "GPS Error: Location request timed out. Please try again.";
+            else locationResult.textContent = "GPS Error: " + error.message;
+        },
+        { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
+    );
+}
+
+async function getWeatherByCoordinates(latitude, longitude) {
+    const locationResult = document.getElementById("locationResult");
+    const weatherResult = document.getElementById("weatherResult");
+    const forecastResult = document.getElementById("forecastResult");
+    locationResult.textContent = "Loading weather...";
+    forecastResult.textContent = "";
+    const weatherUrl = `https://api.openweathermap.org/data/2.5/weather?lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&appid=${apiKey}&units=metric`;
+    const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&appid=${apiKey}&units=metric`;
+    try {
+        const weatherResponse = await fetch(weatherUrl);
+        if (!weatherResponse.ok) {
+            if (weatherResponse.status === 401) throw new Error("The weather API key was rejected.");
+            throw new Error("Unable to retrieve current weather (HTTP " + weatherResponse.status + ").");
+        }
+        const data = await weatherResponse.json();
+        const description = data.weather[0].description;
+        const icon = data.weather[0].icon;
+        locationResult.textContent = `Location: ${data.name}, ${data.sys.country}`;
+        weatherResult.innerHTML = `
+            <h2>Current Weather</h2>
+            <h3>${escapeHTML(data.name)}, ${escapeHTML(data.sys.country)}</h3>
+            <img src="https://openweathermap.org/img/wn/${encodeURIComponent(icon)}@2x.png" alt="${escapeHTML(description)}">
+            <p>Temperature: ${Number(data.main.temp)} °C</p>
+            <p>Weather: ${escapeHTML(description)}</p>
+            <p>Humidity: ${Number(data.main.humidity)}%</p>
+            <p>Wind Speed: ${Number(data.wind.speed)} m/s</p>
+        `;
+
+        const forecastResponse = await fetch(forecastUrl);
+        if (!forecastResponse.ok) throw new Error("Unable to retrieve forecast (HTTP " + forecastResponse.status + ").");
+        const forecastData = await forecastResponse.json();
+        const middayForecasts = forecastData.list.filter(item => item.dt_txt.includes("12:00:00"));
+        forecastResult.innerHTML = `
+            <h2>5-Day Weather Forecast</h2>
+            <div class="forecast-container">
+                ${middayForecasts.map(item => `
+                    <div class="forecast-card">
+                        <h3>${escapeHTML(new Date(item.dt_txt).toDateString())}</h3>
+                        <img src="https://openweathermap.org/img/wn/${encodeURIComponent(item.weather[0].icon)}@2x.png" alt="${escapeHTML(item.weather[0].description)}">
+                        <h2>${Number(item.main.temp)} °C</h2>
+                        <p>Weather: ${escapeHTML(item.weather[0].description)}</p>
+                        <p>Humidity: ${Number(item.main.humidity)}%</p>
+                        <p>Wind Speed: ${Number(item.wind.speed)} m/s</p>
+                    </div>
+                `).join("")}
+            </div>
+        `;
+        if (middayForecasts.length === 0) forecastResult.innerHTML += "<p>Forecast data is not available for the selected days.</p>";
+    } catch (error) {
+        locationResult.textContent = "Error: " + error.message;
+    }
+}
+</script>
+</body>
+</html>

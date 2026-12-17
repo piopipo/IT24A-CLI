@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>To-do List</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; color: #222; }
+        nav { margin-bottom: 22px; font-size: 0.95rem; }
+        nav a { margin-right: 14px; }
+        .entry { display: flex; gap: 8px; flex-wrap: wrap; }
+        #taskInput { flex: 1; min-width: 220px; padding: 10px; font: inherit; }
+        button { padding: 8px 12px; cursor: pointer; }
+        #taskList { padding-left: 24px; }
+        #taskList li { margin: 12px 0; }
+        #taskList li span { margin-right: 4px; }
+        #taskList li.Done span { text-decoration: line-through; color: #666; }
+        .task-button { margin-left: 8px; }
+        #emptyMessage { color: #666; }
+    </style>
+</head>
+<body>
+    <nav><a href="index.html">Home</a><a href="list.html">All activities</a></nav>
+    <h1>Todo List</h1>
+
+    <div class="entry">
+        <input type="text" id="taskInput" placeholder="Add a task" aria-label="Add a task">
+        <button type="button" onclick="addTask()">Add Task</button>
+    </div>
+    <p id="emptyMessage">Your task goes here ...</p>
+    <ul id="taskList" aria-live="polite"></ul>
+
+<script>
+function getTaskTest() {
+    const input = document.getElementById("taskInput");
+    const text = input.value.trim();
+    console.log("The input value is: " + input.value);
+    return text;
+}
+
+function addTask() {
+    const taskTest = getTaskTest();
+    if (!taskTest) {
+        alert("Please enter a task.");
+        document.getElementById("taskInput").focus();
+        return;
+    }
+    addTaskItem(taskTest);
+    document.getElementById("taskInput").value = "";
+    document.getElementById("taskInput").focus();
+}
+
+function addTaskItem(taskText) {
+    const li = document.createElement("li");
+    const taskSpan = document.createElement("span");
+    taskSpan.textContent = taskText;
+    li.appendChild(taskSpan);
+    document.getElementById("taskList").appendChild(li);
+
+    const doneBtn = createDoneButton(li);
+    li.appendChild(doneBtn);
+    const editBtn = createEditButton(li);
+    li.appendChild(editBtn);
+    const deleteBtn = createDeleteButton(li);
+    li.appendChild(deleteBtn);
+    updateEmptyMessage();
+}
+
+function updateEmptyMessage() {
+    const hasTasks = document.getElementById("taskList").children.length > 0;
+    document.getElementById("emptyMessage").hidden = hasTasks;
+}
+
+function createDoneButton(li) {
+    const doneBtn = document.createElement("button");
+    doneBtn.type = "button";
+    doneBtn.textContent = "Done";
+    doneBtn.className = "task-button";
+    doneBtn.onclick = () => {
+        li.classList.add("Done");
+        li.querySelectorAll("button").forEach(btn => { btn.disabled = true; });
+        console.log("Task Completed", li);
+    };
+    return doneBtn;
+}
+
+function createEditButton(li) {
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.textContent = "Edit";
+    editBtn.className = "task-button";
+    editBtn.onclick = () => handleEditClick(li);
+    return editBtn;
+}
+
+function handleEditClick(li) {
+    const currentText = li.querySelector("span").textContent.trim();
+    const newText = prompt("Edit your task:", currentText);
+    if (newText !== null && newText.trim() !== "") {
+        li.querySelector("span").textContent = newText.trim();
+        alert("Updated task.");
+    } else if (newText !== null) {
+        alert("Task cannot be empty.");
+    }
+}
+
+function createDeleteButton(li) {
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.textContent = "Delete";
+    deleteBtn.className = "task-button";
+    deleteBtn.onclick = () => handleDeleteClick(li);
+    return deleteBtn;
+}
+
+function handleDeleteClick(li) {
+    li.remove();
+    updateEmptyMessage();
+    alert("Task deleted.");
+}
+
+document.getElementById("taskInput").addEventListener("keydown", event => {
+    if (event.key === "Enter") addTask();
+});
+updateEmptyMessage();
+</script>
+</body>
+</html>

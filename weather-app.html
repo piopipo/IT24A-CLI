@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather App</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; color: #222; }
+        nav { margin-bottom: 22px; font-size: 0.95rem; }
+        .weather-panel { margin-top: 20px; padding: 18px; border: 1px solid #ddd; border-radius: 8px; }
+        button { padding: 10px 15px; cursor: pointer; }
+        #weatherResult img { width: 80px; height: 80px; vertical-align: middle; }
+        #weatherStatus { color: #555; }
+    </style>
+</head>
+<body>
+    <nav><a href="index.html">Home</a> | <a href="list.html">All activities</a></nav>
+    <h1>Weather App</h1>
+    <button type="button" onclick="getWeather()">Get Weather</button>
+    <p id="weatherStatus" role="status"></p>
+    <div id="weatherResult" class="weather-panel" aria-live="polite"></div>
+
+<script>
+// This key was included in the supplied activity. Browser-side API keys are visible to users.
+const apiKey = "6e28c317c5b6d5e2f0b774b0957aead8";
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[character]);
+}
+
+async function getWeather() {
+    const city = prompt("Enter a city name");
+    if (!city || !city.trim()) {
+        if (city !== null) alert("No city entered");
+        return;
+    }
+
+    const weatherStatus = document.getElementById("weatherStatus");
+    const weatherResult = document.getElementById("weatherResult");
+    weatherStatus.textContent = "Loading weather...";
+    weatherResult.textContent = "";
+
+    const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city.trim())}&appid=${apiKey}&units=metric`;
+    try {
+        const response = await fetch(url);
+        if (!response.ok) {
+            if (response.status === 404) throw new Error("City not found. Check the spelling and try again.");
+            if (response.status === 401) throw new Error("The weather API key was rejected. Check the key in this activity.");
+            throw new Error("Unable to retrieve weather (HTTP " + response.status + ").");
+        }
+        const data = await response.json();
+        const icon = data.weather && data.weather[0] ? data.weather[0].icon : "";
+        const description = data.weather && data.weather[0] ? data.weather[0].description : "Not available";
+        weatherResult.innerHTML = `
+            <h2>${escapeHTML(data.name)}, ${escapeHTML(data.sys.country)}</h2>
+            ${icon ? `<img src="https://openweathermap.org/img/wn/${encodeURIComponent(icon)}@2x.png" alt="${escapeHTML(description)}">` : ""}
+            <p>Temperature: ${Number(data.main.temp)} °C</p>
+            <p>Weather: ${escapeHTML(description)}</p>
+            <p>Humidity: ${Number(data.main.humidity)}%</p>
+            <p>Wind Speed: ${Number(data.wind.speed)} m/s</p>
+        `;
+        weatherStatus.textContent = "Weather loaded.";
+    } catch (error) {
+        weatherStatus.textContent = error.message;
+        weatherResult.textContent = "";
+    }
+}
+</script>
+</body>
+</html>
